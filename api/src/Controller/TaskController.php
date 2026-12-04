@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Dto\ChangeTaskStatusRequest;
 use App\Dto\UpdateTaskRequest;
 use App\Entity\Task;
 use App\Security\Voter\ProjectVoter;
@@ -33,6 +34,20 @@ class TaskController extends AbstractController
         $this->denyAccessUnlessGranted(ProjectVoter::EDIT, $task->getProject());
 
         $taskService->update($task, $dto);
+
+        return $this->json($task, Response::HTTP_OK, [], ['groups' => ['task:read']]);
+    }
+
+    // PATCH = modification PARTIELLE : seul le statut change (utilisé par le drag & drop du kanban)
+    #[Route('/{id}/status', name: 'task_change_status', methods: ['PATCH'], requirements: ['id' => '\d+'])]
+    public function changeStatus(
+        Task $task,
+        #[MapRequestPayload] ChangeTaskStatusRequest $dto,
+        TaskService $taskService,
+    ): JsonResponse {
+        $this->denyAccessUnlessGranted(ProjectVoter::EDIT, $task->getProject());
+
+        $taskService->changeStatus($task, $dto->status);
 
         return $this->json($task, Response::HTTP_OK, [], ['groups' => ['task:read']]);
     }

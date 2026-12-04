@@ -1,0 +1,46 @@
+<a routerLink="/projects" class="mb-6 inline-flex items-center gap-1 text-sm text-zinc-500 transition hover:text-zinc-900">
+  ← Mes projets
+</a>
+
+@if (store.loading()) {
+  <div class="h-9 w-64 animate-pulse rounded-lg bg-zinc-200"></div>
+} @else if (store.error()) {
+  <p class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{{ store.error() }}</p>
+} @else {
+  @if (store.project(); as project) {
+    <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-semibold tracking-tight">{{ project.name }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">
+          {{ project.tasks.length }} tâche(s) · créé le {{ project.createdAt | date: 'dd/MM/yyyy' }}
+        </p>
+      </div>
+      <button type="button" class="btn-primary" (click)="showForm.set(!showForm())">
+        {{ showForm() ? 'Fermer' : '+ Nouvelle tâche' }}
+      </button>
+    </div>
+
+    @if (showForm()) {
+      <!-- [projectId] : on PASSE une donnée à l'enfant ; (created) : on ÉCOUTE son événement -->
+      <app-task-form class="mb-8 block" [projectId]="project.id" (created)="onTaskCreated($event)" />
+    }
+
+    <!-- cdkDropListGroup : relie toutes les colonnes entre elles, une carte peut passer de l'une à l'autre -->
+    <div class="grid gap-6 md:grid-cols-3" cdkDropListGroup>
+      @for (column of store.columns(); track column.status) {
+        <app-kanban-column [column]="column" (taskDropped)="store.moveTask($event.taskId, $event.status)" />
+      }
+    </div>
+  }
+}
+
+<!-- Toast : message d'erreur éphémère (ex. : transition refusée par l'API), en bas à droite -->
+@if (store.toast(); as message) {
+  <div
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border border-red-200 bg-white px-4 py-3 text-sm text-red-700 shadow-lg"
+  >
+    {{ message }}
+  </div>
+}

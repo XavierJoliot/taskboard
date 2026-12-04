@@ -36,7 +36,7 @@ class ProjectController extends AbstractController
     #[IsGranted(ProjectVoter::VIEW, 'project')]
     public function show(Project $project): JsonResponse
     {
-        return $this->json($project, Response::HTTP_OK, [], ['groups' => ['project:read']]);
+        return $this->json($project, Response::HTTP_OK, [], ['groups' => ['project:read', 'task:read']]);
     }
 
     #[Route('/{id}/tasks', name: 'project_task_list', methods: ['GET'], requirements: ['id' => '\d+'])]

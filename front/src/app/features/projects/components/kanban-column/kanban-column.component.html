@@ -1,0 +1,23 @@
+@let col = column();
+<!-- cdkDropList sur toute la colonne : on peut lâcher n'importe où, y compris sur l'en-tête -->
+<section
+  class="kanban-column rounded-2xl bg-zinc-100/70 p-4"
+  cdkDropList
+  [cdkDropListData]="col"
+  (cdkDropListDropped)="onDrop($event)"
+>
+  <header class="mb-4 flex items-center gap-2">
+    <span [class]="'h-2 w-2 rounded-full ' + col.dot"></span>
+    <h2 class="text-sm font-semibold">{{ col.label }}</h2>
+    <span class="ml-auto rounded-full bg-white px-2 py-0.5 text-xs text-zinc-500">{{ col.tasks.length }}</span>
+  </header>
+
+  <div class="space-y-3">
+    @for (task of col.tasks; track task.id) {
+      <!-- cdkDragData : la tâche voyage avec la carte, on la récupère dans event.item.data -->
+      <app-task-card class="cursor-grab active:cursor-grabbing" cdkDrag [cdkDragData]="task" [task]="task" />
+    } @empty {
+      <p class="kanban-empty rounded-xl border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-400">Aucune tâche</p>
+    }
+  </div>
+</section>

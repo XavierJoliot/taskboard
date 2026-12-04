@@ -6,6 +6,7 @@ use App\Dto\CreateTaskRequest;
 use App\Dto\UpdateTaskRequest;
 use App\Entity\Project;
 use App\Entity\Task;
+use App\Enum\TaskStatus;
 use App\Exception\InvalidTaskTransitionException;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -40,9 +41,7 @@ final class TaskService
     public function update(Task $task, UpdateTaskRequest $dto): Task
     {
         // La règle métier est vérifiée AVANT de toucher à l'entité
-        if (!$task->getStatus()->canTransitionTo($dto->status)) {
-            throw new InvalidTaskTransitionException($task->getStatus(), $dto->status);
-        }
+        $this->assertCanTransition($task, $dto->status);
 
         $task
             ->setTitle($dto->title)
@@ -57,9 +56,33 @@ final class TaskService
         return $task;
     }
 
+    /**
+     * Changement de statut seul (drag & drop du kanban) : même règle métier que update().
+     */
+    public function changeStatus(Task $task, TaskStatus $status): Task
+    {
+        $this->assertCanTransition($task, $status);
+
+        $task->setStatus($status);
+        $this->em->flush();
+
+        return $task;
+    }
+
     public function delete(Task $task): void
     {
         $this->em->remove($task);
         $this->em->flush();
+    }
+
+    /**
+     * Règle métier partagée par update() et changeStatus() : un seul endroit à maintenir.
+     * L'exception est traduite en 422 par l'ApiExceptionSubscriber.
+     */
+    private function assertCanTransition(Task $task, TaskStatus $next): void
+    {
+        if (!$task->getStatus()->canTransitionTo($next)) {
+            throw new InvalidTaskTransitionException($task->getStatus(), $next);
+        }
     }
 }
