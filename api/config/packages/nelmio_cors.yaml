@@ -1,0 +1,9 @@
+nelmio_cors:
+    defaults:
+        origin_regex: true
+        allow_origin: ['%env(CORS_ALLOW_ORIGIN)%']   # les origines autorisées (définies dans .env)
+        allow_methods: ['GET', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE']
+        allow_headers: ['Content-Type', 'Authorization']   # Authorization : pour le token JWT
+        max_age: 3600   # le navigateur garde la réponse du preflight en cache 1 h
+    paths:
+        '^/api/': ~     # on applique ces règles à toutes les routes /api/
