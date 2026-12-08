@@ -1,5 +1,5 @@
 <form [formGroup]="form" (ngSubmit)="submit()" class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-  <h2 class="mb-4 font-semibold">Nouvelle tâche</h2>
+  <h2 class="mb-4 font-semibold">{{ isEdit() ? 'Modifier la tâche' : 'Nouvelle tâche' }}</h2>
 
   <div class="grid gap-4 md:grid-cols-3">
     <div class="space-y-1.5 md:col-span-3">
@@ -47,9 +47,16 @@
     </ul>
   }
 
-  <div class="mt-6 flex justify-end">
+  <div class="mt-6 flex justify-end gap-2">
+    @if (isEdit()) {
+      <button type="button" class="btn-secondary" (click)="cancelled.emit()">Annuler</button>
+    }
     <button type="submit" class="btn-primary" [disabled]="saving()">
-      {{ saving() ? 'Création…' : 'Créer la tâche' }}
+      @if (isEdit()) {
+        {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+      } @else {
+        {{ saving() ? 'Création…' : 'Créer la tâche' }}
+      }
     </button>
   </div>
 </form>

@@ -96,4 +96,56 @@ describe('ProjectDetailStore', () => {
       http.expectNone(url(5));
     });
   });
+
+  describe('updateTask / deleteTask', () => {
+    beforeEach(() => {
+      store.load(1);
+      http.expectOne(`${environment.apiUrl}/projects/1`).flush({
+        id: 1, name: 'P', createdAt: '2026-01-01', updatedAt: null,
+        tasks: [task(1, 'todo', 2), task(2, 'todo', 1)],
+      });
+    });
+
+    it('updateTask replaces the task and moves it to its new column', () => {
+      store.updateTask({ ...task(1, 'in_progress', 2), title: 'Renommée' });
+      expect(store.columns()[0].tasks.map((t) => t.id)).toEqual([2]);
+      expect(store.columns()[1].tasks[0].title).toBe('Renommée');
+    });
+
+    it('deleteTask is PESSIMISTIC: the card stays until the API confirms', async () => {
+      const done = store.deleteTask(1);
+
+      // Requête partie, mais pas encore de réponse : la carte est toujours là
+      const req = http.expectOne(`${environment.apiUrl}/tasks/1`);
+      expect(req.request.method).toBe('DELETE');
+      expect(store.project()!.tasks.map((t) => t.id)).toEqual([1, 2]);
+
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      expect(await done).toBeTrue();
+      expect(store.project()!.tasks.map((t) => t.id)).toEqual([2]);
+    });
+
+    it('deleteTask keeps the card and shows the API message when it fails', async () => {
+      const done = store.deleteTask(1);
+      http.expectOne(`${environment.apiUrl}/tasks/1`).flush(
+        { error: { code: 403, message: 'Access Denied.' } },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(await done).toBeFalse();
+      expect(store.project()!.tasks.map((t) => t.id)).toEqual([1, 2]);
+      expect(store.toast()).toBe('Access Denied.');
+    });
+
+    it('renameProject updates the name from the API response', async () => {
+      const done = store.renameProject('Nouveau nom');
+      const req = http.expectOne(`${environment.apiUrl}/projects/1`);
+      expect(req.request.method).toBe('PUT');
+      req.flush({ id: 1, name: 'Nouveau nom', createdAt: '2026-01-01', updatedAt: '2026-12-04' });
+
+      expect(await done).toBeTrue();
+      expect(store.project()!.name).toBe('Nouveau nom');
+      expect(store.project()!.tasks.length).toBe(2); // les tâches sont conservées
+    });
+  });
 });

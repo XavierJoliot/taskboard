@@ -9,15 +9,32 @@
 } @else {
   @if (store.project(); as project) {
     <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-semibold tracking-tight">{{ project.name }}</h1>
-        <p class="mt-1 text-sm text-zinc-500">
-          {{ project.tasks.length }} tâche(s) · créé le {{ project.createdAt | date: 'dd/MM/yyyy' }}
-        </p>
+      @if (renaming()) {
+        <app-project-name-form
+          class="w-full max-w-md"
+          [name]="project.name"
+          submitLabel="Renommer"
+          [saving]="busy()"
+          (submitted)="onRename($event)"
+          (cancelled)="renaming.set(false)"
+        />
+      } @else {
+        <div>
+          <h1 class="text-3xl font-semibold tracking-tight">{{ project.name }}</h1>
+          <p class="mt-1 text-sm text-zinc-500">
+            {{ project.tasks.length }} tâche(s) · créé le {{ project.createdAt | date: 'dd/MM/yyyy' }}
+          </p>
+        </div>
+      }
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn-secondary" (click)="renaming.set(true)" [disabled]="renaming()">Renommer</button>
+        <button type="button" class="btn-secondary hover:bg-red-50 hover:text-red-700" (click)="confirmProjectDelete.set(true)">
+          Supprimer
+        </button>
+        <button type="button" class="btn-primary" (click)="showForm.set(!showForm())">
+          {{ showForm() ? 'Fermer' : '+ Nouvelle tâche' }}
+        </button>
       </div>
-      <button type="button" class="btn-primary" (click)="showForm.set(!showForm())">
-        {{ showForm() ? 'Fermer' : '+ Nouvelle tâche' }}
-      </button>
     </div>
 
     @if (showForm()) {
@@ -28,9 +45,49 @@
     <!-- cdkDropListGroup : relie toutes les colonnes entre elles, une carte peut passer de l'une à l'autre -->
     <div class="grid gap-6 md:grid-cols-3" cdkDropListGroup>
       @for (column of store.columns(); track column.status) {
-        <app-kanban-column [column]="column" (taskDropped)="store.moveTask($event.taskId, $event.status)" />
+        <app-kanban-column
+          [column]="column"
+          (taskDropped)="store.moveTask($event.taskId, $event.status)"
+          (taskEdit)="editingTask.set($event)"
+          (taskDelete)="taskToDelete.set($event)"
+        />
       }
     </div>
+
+    <!-- Modification d'une tâche : le MÊME TaskFormComponent, en mode édition ([task] fourni), dans une modale -->
+    @if (editingTask(); as task) {
+      <div class="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-zinc-900/40 p-4" (click)="editingTask.set(null)">
+        <app-task-form
+          class="block w-full max-w-2xl"
+          [projectId]="project.id"
+          [task]="task"
+          (updated)="onTaskUpdated($event)"
+          (cancelled)="editingTask.set(null)"
+          (click)="$event.stopPropagation()"
+        />
+      </div>
+    }
+
+    @if (taskToDelete(); as task) {
+      <app-confirm-dialog
+        title="Supprimer la tâche ?"
+        [message]="'« ' + task.title + ' » sera définitivement supprimée.'"
+        [busy]="busy()"
+        (confirmed)="onConfirmTaskDelete(task)"
+        (cancelled)="taskToDelete.set(null)"
+      />
+    }
+
+    @if (confirmProjectDelete()) {
+      <app-confirm-dialog
+        title="Supprimer le projet ?"
+        [message]="'« ' + project.name + ' » et ses ' + project.tasks.length + ' tâche(s) seront définitivement supprimés.'"
+        confirmLabel="Supprimer le projet"
+        [busy]="busy()"
+        (confirmed)="onConfirmProjectDelete()"
+        (cancelled)="confirmProjectDelete.set(false)"
+      />
+    }
   }
 }
 

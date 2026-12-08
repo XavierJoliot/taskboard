@@ -1,8 +1,9 @@
 // Store local de la page « détail projet » : il détient l'état (signals) et la logique (appels HTTP).
 // Fourni dans les `providers` du composant (pas en root) : une instance par page, détruite avec elle.
-// Le composant ne fait plus que lire ces signals et déclencher les actions load() / addTask().
+// Le composant ne fait plus que lire ces signals et déclencher les actions (load, addTask, moveTask…).
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { Column } from '../models/kanban.model';
 import { ProjectDetail } from '../models/project.model';
 import { Task, TaskStatus } from '../models/task.model';
@@ -74,6 +75,61 @@ export class ProjectDetailStore {
     );
   }
 
+  // La tâche a déjà été enregistrée (PUT) par TaskFormComponent : on aligne simplement l'état local
+  updateTask(task: Task): void {
+    this.patchTask(task.id, task);
+  }
+
+  /**
+   * Suppression PESSIMISTE : on attend la confirmation de l'API AVANT de retirer la carte.
+   * Contrairement au drag & drop (optimiste), une suppression est irréversible : faire disparaître
+   * la carte puis la « ressusciter » en cas d'erreur serait trompeur. On préfère 200 ms d'attente.
+   * Renvoie une Promise<boolean> : l'appelant sait quand c'est fini (ex. : fermer la confirmation).
+   */
+  async deleteTask(taskId: number): Promise<boolean> {
+    try {
+      await firstValueFrom(this.projectService.deleteTask(taskId));
+    } catch (err) {
+      this.showToast(this.apiMessage(err, 'Impossible de supprimer la tâche.'));
+      return false;
+    }
+    this._project.update((project) =>
+      project ? { ...project, tasks: project.tasks.filter((t) => t.id !== taskId) } : project,
+    );
+    return true;
+  }
+
+  async renameProject(name: string): Promise<boolean> {
+    const project = this._project();
+    if (!project) {
+      return false;
+    }
+    try {
+      const saved = await firstValueFrom(this.projectService.renameProject(project.id, name));
+      // La réponse (groupe project:list) ne contient pas les tâches : on ne fusionne que nom et date
+      this._project.update((p) => (p ? { ...p, name: saved.name, updatedAt: saved.updatedAt } : p));
+      return true;
+    } catch (err) {
+      this.showToast(this.apiMessage(err, 'Impossible de renommer le projet.'));
+      return false;
+    }
+  }
+
+  // Pessimiste aussi : la redirection vers /projects n'a lieu que si l'API a bien supprimé
+  async deleteProject(): Promise<boolean> {
+    const project = this._project();
+    if (!project) {
+      return false;
+    }
+    try {
+      await firstValueFrom(this.projectService.deleteProject(project.id));
+      return true;
+    } catch (err) {
+      this.showToast(this.apiMessage(err, 'Impossible de supprimer le projet.'));
+      return false;
+    }
+  }
+
   /**
    * Drag & drop : mise à jour OPTIMISTE puis appel API, avec ROLLBACK si l'API refuse.
    * L'utilisateur voit la carte bouger instantanément, sans attendre le réseau.
@@ -96,8 +152,7 @@ export class ProjectDetailStore {
       error: (err: HttpErrorResponse) => {
         // 3. Rollback : on remet l'ancien statut de CETTE tâche uniquement
         this.patchTask(taskId, { status: previousStatus });
-        // Format de l'ApiExceptionSubscriber : { error: { code, message } }
-        this.showToast(err.error?.error?.message ?? 'Impossible de déplacer la tâche.');
+        this.showToast(this.apiMessage(err, 'Impossible de déplacer la tâche.'));
       },
     });
   }
@@ -112,6 +167,11 @@ export class ProjectDetailStore {
           }
         : project,
     );
+  }
+
+  // Format de l'ApiExceptionSubscriber : { error: { code, message } }
+  private apiMessage(err: unknown, fallback: string): string {
+    return (err as HttpErrorResponse)?.error?.error?.message ?? fallback;
   }
 
   private showToast(message: string): void {

@@ -15,7 +15,14 @@
   <div class="space-y-3">
     @for (task of col.tasks; track task.id) {
       <!-- cdkDragData : la tâche voyage avec la carte, on la récupère dans event.item.data -->
-      <app-task-card class="cursor-grab active:cursor-grabbing" cdkDrag [cdkDragData]="task" [task]="task" />
+      <app-task-card
+        class="cursor-grab active:cursor-grabbing"
+        cdkDrag
+        [cdkDragData]="task"
+        [task]="task"
+        (editRequested)="taskEdit.emit($event)"
+        (deleteRequested)="taskDelete.emit($event)"
+      />
     } @empty {
       <p class="kanban-empty rounded-xl border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-400">Aucune tâche</p>
     }

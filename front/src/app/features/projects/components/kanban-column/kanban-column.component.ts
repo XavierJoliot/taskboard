@@ -25,6 +25,9 @@ export class KanbanColumnComponent {
   readonly column = input.required<Column>();
   // output() : « une carte a été lâchée dans MA colonne » → c'est le parent qui décide quoi en faire
   readonly taskDropped = output<TaskDropEvent>();
+  // Simple relais des intentions de la carte vers le parent (la colonne reste presentational)
+  readonly taskEdit = output<Task>();
+  readonly taskDelete = output<Task>();
 
   onDrop(event: CdkDragDrop<Column, Column, Task>): void {
     // Lâchée dans sa colonne d'origine : pas de changement de statut (l'ordre est fixé par la priorité)

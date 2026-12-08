@@ -19,3 +19,12 @@ export interface CreateTaskPayload {
   status?: TaskStatus;
   dueDate?: string | null;
 }
+
+// Ce qu'on envoie en PUT : le miroir du DTO UpdateTaskRequest (remplacement complet)
+export interface UpdateTaskPayload {
+  title: string;
+  status: TaskStatus;
+  priority: number;
+  description?: string | null;
+  dueDate?: string | null;
+}

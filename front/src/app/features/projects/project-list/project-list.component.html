@@ -3,40 +3,120 @@
     <p class="text-sm font-medium text-zinc-500">Espace de travail</p>
     <h1 class="text-3xl font-semibold tracking-tight">Mes projets</h1>
   </div>
-  @if (!loading()) {
-    <span class="rounded-full bg-zinc-100 px-3 py-1 text-sm text-zinc-600">{{ projects().length }} projet(s)</span>
+  @if (!store.loading()) {
+    <div class="flex items-center gap-3">
+      <span class="rounded-full bg-zinc-100 px-3 py-1 text-sm text-zinc-600">{{ store.projects().length }} projet(s)</span>
+      <button type="button" class="btn-primary" (click)="showCreate.set(!showCreate())">
+        {{ showCreate() ? 'Fermer' : '+ Nouveau projet' }}
+      </button>
+    </div>
   }
 </div>
 
-@if (loading()) {
+@if (showCreate()) {
+  <app-project-name-form
+    class="mb-8 max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm"
+    [saving]="store.saving()"
+    (submitted)="onCreate($event)"
+    (cancelled)="showCreate.set(false)"
+  />
+}
+
+@if (store.actionError()) {
+  <p class="mb-6 flex items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+    {{ store.actionError() }}
+    <button type="button" class="text-red-500 hover:text-red-800" aria-label="Fermer" (click)="store.clearActionError()">✕</button>
+  </p>
+}
+
+@if (store.loading()) {
   <!-- Squelettes de chargement -->
   <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     @for (i of [1, 2, 3]; track i) {
       <div class="h-40 animate-pulse rounded-2xl bg-zinc-200/70"></div>
     }
   </div>
-} @else if (error()) {
-  <p class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{{ error() }}</p>
+} @else if (store.error()) {
+  <p class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{{ store.error() }}</p>
 } @else {
   <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     <!-- track : identifie chaque élément pour ne mettre à jour que ce qui change (≈ key en React) -->
-    @for (project of projects(); track project.id) {
-      <a
-        [routerLink]="['/projects', project.id]"
-        class="group rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-md"
-      >
-        <div class="mb-6 grid h-10 w-10 place-items-center rounded-xl bg-zinc-900 font-semibold text-white">
-          {{ project.name.charAt(0) }}
+    @for (project of store.projects(); track project.id) {
+      @if (renamingId() === project.id) {
+        <app-project-name-form
+          class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm"
+          [name]="project.name"
+          submitLabel="Renommer"
+          [saving]="store.saving()"
+          (submitted)="onRename(project.id, $event)"
+          (cancelled)="renamingId.set(null)"
+        />
+      } @else {
+        <!-- Conteneur relatif : le menu est un FRÈRE du lien (pas un enfant), donc cliquer dessus ne navigue pas.
+             (Un <button> dans un <a> serait d'ailleurs du HTML invalide.) -->
+        <!-- group sur le conteneur : survoler le bouton ⋯ garde l'effet de survol de la carte -->
+        <div class="group relative">
+          <a
+            [routerLink]="['/projects', project.id]"
+            class="block rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-zinc-300 group-hover:shadow-md"
+          >
+            <div class="mb-6 grid h-10 w-10 place-items-center rounded-xl bg-zinc-900 font-semibold text-white">
+              {{ project.name.charAt(0) }}
+            </div>
+            <h2 class="font-semibold">{{ project.name }}</h2>
+            <!-- | date : un pipe de TEMPLATE (formatage), rien à voir avec le pipe RxJS -->
+            <p class="mt-1 text-sm text-zinc-500">Créé le {{ project.createdAt | date: 'dd/MM/yyyy' }}</p>
+            <span class="mt-4 inline-block text-sm font-medium opacity-0 transition group-hover:opacity-100">Ouvrir →</span>
+          </a>
+
+          <button
+            type="button"
+            class="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
+            [attr.aria-label]="'Actions pour ' + project.name"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="openMenuId() === project.id"
+            (click)="toggleMenu($event, project.id)"
+          >
+            ⋯
+          </button>
+
+          @if (openMenuId() === project.id) {
+            <div role="menu" class="absolute right-4 top-14 z-10 w-36 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-lg">
+              <button
+                type="button"
+                role="menuitem"
+                class="block w-full px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-100"
+                (click)="renamingId.set(project.id)"
+              >
+                Renommer
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="block w-full px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50"
+                (click)="projectToDelete.set(project)"
+              >
+                Supprimer
+              </button>
+            </div>
+          }
         </div>
-        <h2 class="font-semibold">{{ project.name }}</h2>
-        <!-- | date : un pipe de TEMPLATE (formatage), rien à voir avec le pipe RxJS -->
-        <p class="mt-1 text-sm text-zinc-500">Créé le {{ project.createdAt | date: 'dd/MM/yyyy' }}</p>
-        <span class="mt-4 inline-block text-sm font-medium opacity-0 transition group-hover:opacity-100">Ouvrir →</span>
-      </a>
+      }
     } @empty {
       <p class="col-span-full rounded-2xl border border-dashed border-zinc-300 p-10 text-center text-zinc-500">
         Aucun projet pour le moment.
       </p>
     }
   </div>
+}
+
+@if (projectToDelete(); as project) {
+  <app-confirm-dialog
+    title="Supprimer le projet ?"
+    [message]="'« ' + project.name + ' » et toutes ses tâches seront définitivement supprimés.'"
+    confirmLabel="Supprimer le projet"
+    [busy]="store.saving()"
+    (confirmed)="onConfirmDelete(project)"
+    (cancelled)="projectToDelete.set(null)"
+  />
 }

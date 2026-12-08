@@ -19,4 +19,17 @@ describe('TaskCardComponent', () => {
     expect(el.textContent).toContain('Haute');
     expect(el.textContent).toContain('En retard');
   });
+
+  it('emits editRequested / deleteRequested with the task', () => {
+    const component = fixture.componentInstance;
+    const events: string[] = [];
+    component.editRequested.subscribe((t) => events.push(`edit:${t.id}`));
+    component.deleteRequested.subscribe((t) => events.push(`delete:${t.id}`));
+
+    const [editBtn, deleteBtn] = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+    editBtn.click();
+    deleteBtn.click();
+
+    expect(events).toEqual(['edit:1', 'delete:1']);
+  });
 });

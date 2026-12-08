@@ -2,12 +2,16 @@
 
 namespace App\Controller;
 
+use App\Dto\CreateProjectRequest;
 use App\Dto\CreateTaskRequest;
+use App\Dto\UpdateProjectRequest;
 use App\Entity\Project;
+use App\Entity\User;
 use App\Enum\TaskStatus;
 use App\Repository\ProjectRepository;
 use App\Repository\TaskRepository;
 use App\Security\Voter\ProjectVoter;
+use App\Service\ProjectService;
 use App\Service\TaskService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -16,6 +20,7 @@ use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/projects')]
@@ -30,6 +35,18 @@ class ProjectController extends AbstractController
         return $this->json($projects, Response::HTTP_OK, [], ['groups' => ['project:list']]);
     }
 
+    // Pas de Voter ici : tout utilisateur connecté peut créer un projet, dont il devient propriétaire
+    #[Route('', name: 'project_create', methods: ['POST'])]
+    public function create(
+        #[MapRequestPayload] CreateProjectRequest $dto,
+        #[CurrentUser] User $user,
+        ProjectService $projectService,
+    ): JsonResponse {
+        $project = $projectService->create($user, $dto);
+
+        return $this->json($project, Response::HTTP_CREATED, [], ['groups' => ['project:list']]);
+    }
+
     // #[IsGranted] : le Voter est consulté AVANT d'entrer dans la méthode.
     // 'project' = le nom de l'argument $project ci-dessous
     #[Route('/{id}', name: 'project_show', methods: ['GET'], requirements: ['id' => '\d+'])]
@@ -37,6 +54,28 @@ class ProjectController extends AbstractController
     public function show(Project $project): JsonResponse
     {
         return $this->json($project, Response::HTTP_OK, [], ['groups' => ['project:read', 'task:read']]);
+    }
+
+    #[Route('/{id}', name: 'project_update', methods: ['PUT'], requirements: ['id' => '\d+'])]
+    #[IsGranted(ProjectVoter::EDIT, 'project')]
+    public function update(
+        Project $project,
+        #[MapRequestPayload] UpdateProjectRequest $dto,
+        ProjectService $projectService,
+    ): JsonResponse {
+        $projectService->rename($project, $dto);
+
+        return $this->json($project, Response::HTTP_OK, [], ['groups' => ['project:list']]);
+    }
+
+    #[Route('/{id}', name: 'project_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
+    #[IsGranted(ProjectVoter::EDIT, 'project')]
+    public function delete(Project $project, ProjectService $projectService): Response
+    {
+        $projectService->delete($project);
+
+        // 204 No Content : succès, rien à renvoyer
+        return new Response(null, Response::HTTP_NO_CONTENT);
     }
 
     #[Route('/{id}/tasks', name: 'project_task_list', methods: ['GET'], requirements: ['id' => '\d+'])]
